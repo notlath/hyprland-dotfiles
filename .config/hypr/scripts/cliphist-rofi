@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+list_file="$(mktemp)"
+display_file="$(mktemp)"
+trap 'rm -f "$list_file" "$display_file"' EXIT
+
+cliphist list > "$list_file"
+
+# Nothing in history yet.
+if [ ! -s "$list_file" ]; then
+    exit 0
+fi
+
+awk '
+{
+    line = $0
+
+    # Convert image placeholders like:
+    # [[ binary data 3 MiB png 1920x1080 ]]
+    if (match(line, /^\[\[ binary data ([0-9.]+ [KMGTP]?i?B) ([A-Za-z0-9+._-]+) ([0-9]+x[0-9]+)\]\]$/, m)) {
+        printf "Image | %s | %s | %s\n", toupper(m[2]), m[3], m[1]
+        next
+    }
+
+    gsub(/\t/, "    ", line)
+    if (length(line) > 160) {
+        line = substr(line, 1, 157) "..."
+    }
+
+    print line
+}
+' "$list_file" > "$display_file"
+
+# Return selected row index (0-based) so labels can differ from raw entries.
+selection_index="$(rofi -dmenu -i -p "Clipboard" -format i < "$display_file" || true)"
+if [ -z "$selection_index" ]; then
+    exit 0
+fi
+
+selection_line=$((selection_index + 1))
+sed -n "${selection_line}p" "$list_file" | cliphist decode | wl-copy

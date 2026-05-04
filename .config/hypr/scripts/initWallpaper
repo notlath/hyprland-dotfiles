@@ -1,0 +1,53 @@
+#!/bin/bash
+
+export PATH="${PATH}:${HOME}/.local/bin/"
+
+# Start swww daemon
+if ! pgrep -x "awww-daemon" > /dev/null; then
+    awww-daemon &
+    sleep 1
+fi
+
+if [ -e "${HOME}/.cache/wal/colors" ]; then
+    # Restore last wallpaper if it exists
+    if [ -e "${HOME}/.cache/wal/wal" ]; then
+        LAST_WALLPAPER=$(cat "${HOME}/.cache/wal/wal")
+        awww img "${LAST_WALLPAPER}" --transition-type grow --transition-fps 60 --transition-duration 1.0 --transition-pos 0.810,0.972 --transition-bezier 0.65,0,0.35,1 --transition-step 255
+    fi
+    
+    # Check mode and restore with correct flag
+    if [[ -e "${HOME}/.cache/wal/mode" && "$(<~/.cache/wal/mode)" = "light" ]]; then
+        wal -R -l
+    else
+        wal -R
+    fi
+    
+    pywalfox update
+    pywal-discord -t default
+    walogram
+
+    echo "Cached colors exist. Using existing colors and wallpaper."
+else
+    DIR=$HOME/Wallpapers
+    PICS=($(ls ${DIR}))
+
+    RANDOMPICS=${PICS[ $RANDOM % ${#PICS[@]} ]}
+
+    awww img ${DIR}/${RANDOMPICS} --transition-type grow --transition-fps 60 --transition-duration 1.0 --transition-pos 0.810,0.972 --transition-bezier 0.65,0,0.35,1 --transition-step 255
+    wal -i ${DIR}/${RANDOMPICS}
+    pywalfox update
+    pywal-discord -t default
+    walogram
+
+    echo "Successfully set a new wallpaper and generated colors from it."
+fi
+
+if [ -e "${HOME}/.cache/wal/colors-hyprland.conf" ]; then
+    cp "${HOME}/.cache/wal/colors-hyprland.conf" "${HOME}/.config/hypr/colors-hyprland.conf"
+fi
+
+pkill -RTMIN+8 waybar # update waybar
+swaync-client -rs # reload swaync css
+
+. $HOME/.config/mako/update-colors.sh
+. $HOME/.config/spicetify/Themes/Pywal/update-colors.sh
