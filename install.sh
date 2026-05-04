@@ -242,11 +242,54 @@ post_install() {
     fi
 }
 
+setup_spotify() {
+    log_step "Checking Spotify and Spicetify installation..."
+    if [[ $DRY_RUN -eq 1 ]]; then
+        echo -e "  ${YELLOW}[DRY-RUN]${NC} Install spotify 1.2.79.427-2 and spicetify-cli"
+        echo -e "  ${YELLOW}[DRY-RUN]${NC} Update /etc/pacman.conf to IgnorePkg = spotify"
+        return
+    fi
+
+    read -p "Do you want to install and lock Spotify (v1.2.79) for Spicetify? (y/N) " -n 1 -r
+    echo
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        log_step "Installing Spotify 1.2.79.427-2 from AUR..."
+        local tmp_dir
+        tmp_dir=$(mktemp -d)
+        git clone https://aur.archlinux.org/spotify.git "$tmp_dir/spotify"
+        (cd "$tmp_dir/spotify" && git checkout 3884784 && makepkg -si --noconfirm) || log_error "Failed to install specific Spotify version."
+        rm -rf "$tmp_dir"
+        
+        log_step "Locking spotify in /etc/pacman.conf..."
+        if ! grep -q "^IgnorePkg.*spotify" /etc/pacman.conf; then
+            if grep -q "^#IgnorePkg" /etc/pacman.conf; then
+                sudo sed -i 's/^#IgnorePkg.*/&\nIgnorePkg = spotify/' /etc/pacman.conf
+            elif grep -q "^IgnorePkg" /etc/pacman.conf; then
+                sudo sed -i 's/^IgnorePkg.*/& spotify/' /etc/pacman.conf
+            else
+                echo "IgnorePkg = spotify" | sudo tee -a /etc/pacman.conf > /dev/null
+            fi
+            log_success "Added spotify to IgnorePkg in /etc/pacman.conf"
+        else
+            log_success "spotify is already in IgnorePkg."
+        fi
+        
+        log_step "Installing spicetify-cli from AUR..."
+        paru -S --needed --noconfirm spicetify-cli || log_error "Failed to install spicetify-cli"
+        
+        log_step "Setting permissions for Spicetify..."
+        sudo chmod a+wr /opt/spotify
+        sudo chmod a+wr /opt/spotify/Apps -R
+        log_success "Spotify/Spicetify setup complete."
+    fi
+}
+
 main() {
     log_step "Starting Dotfiles Installation"
     
     setup_paru
     install_packages
+    setup_spotify
     link_all
     enable_services
     post_install

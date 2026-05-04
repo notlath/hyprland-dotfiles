@@ -39,6 +39,7 @@ The repository is designed to be installed by symlinking its configuration direc
 | `etc/sddm.conf` | SDDM theme selection. |
 
 ## Requirements
+n- **Spotify & Spicetify**: Spicetify is highly dependent on the Spotify client version. This dotfiles repo uses a locked version of Spotify (1.2.79.427-2) to ensure stability. The installer script will prompt to install and lock this version for you.
 
 This setup targets an Arch-based Linux system.
 
